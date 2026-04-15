@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Conviction - Password Reset</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -48,10 +47,11 @@
       font-size: 16px;
       margin-bottom: 12px;
       outline: none;
+      -webkit-appearance: none;
     }
     input:focus { border-color: #7C3AED; }
     input::placeholder { color: #555; }
-    button {
+    #btn {
       width: 100%;
       padding: 16px;
       border-radius: 12px;
@@ -63,9 +63,9 @@
       cursor: pointer;
       margin-top: 8px;
       border-bottom: 4px solid #5B21B6;
+      -webkit-appearance: none;
     }
-    button:hover { background: #6D28D9; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .error { color: #FB7185; font-size: 13px; margin-top: 12px; }
     .success { color: #4ADE80; font-size: 15px; font-weight: 600; }
     .back { color: #9CA3AF; font-size: 13px; margin-top: 16px; }
@@ -77,9 +77,9 @@
     <h1>Password Reset</h1>
 
     <div id="form">
-      <input type="password" id="password" placeholder="New password" minlength="6" />
-      <input type="password" id="confirm" placeholder="Confirm password" minlength="6" />
-      <button onclick="handleReset()" id="btn">Reset Password</button>
+      <input type="password" id="password" placeholder="New password" />
+      <input type="password" id="confirm" placeholder="Confirm password" />
+      <button type="button" id="btn">Reset Password</button>
       <div id="error" class="error"></div>
     </div>
 
@@ -89,58 +89,73 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script>
-    const supabase = window.supabase.createClient(
+    var client = window.supabase.createClient(
       'https://viozyyvwhhlatultvtqs.supabase.co',
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZpb3p5eXZ3aGhsYXR1bHR2dHFzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzAzNzAwMDYsImV4cCI6MjA4NTk0NjAwNn0.coxit7ooUoSAwsNIsM27jl8aBTXB1OyLXFslJf12U3M'
     );
 
-    async function init() {
-      var hash = window.location.hash.substring(1);
-      var params = new URLSearchParams(hash);
-      var accessToken = params.get('access_token');
-      var refreshToken = params.get('refresh_token');
+    var errEl = document.getElementById('error');
+    var btn = document.getElementById('btn');
+    var formEl = document.getElementById('form');
+    var doneEl = document.getElementById('done');
+    var pwEl = document.getElementById('password');
+    var confEl = document.getElementById('confirm');
 
-      if (accessToken && refreshToken) {
-        var result = await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        });
+    // Parse tokens from URL hash
+    var hash = window.location.hash.substring(1);
+    var params = new URLSearchParams(hash);
+    var accessToken = params.get('access_token');
+    var refreshToken = params.get('refresh_token');
+
+    if (accessToken && refreshToken) {
+      client.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken
+      }).then(function(result) {
         if (result.error) {
-          document.getElementById('error').textContent = 'This link has expired. Request a new one from the app.';
-          document.getElementById('btn').disabled = true;
+          errEl.textContent = 'This link has expired. Request a new one from the app.';
+          btn.disabled = true;
         }
-      } else {
-        document.getElementById('error').textContent = 'Invalid reset link. Request a new one from the app.';
-        document.getElementById('btn').disabled = true;
-      }
+      });
+    } else {
+      errEl.textContent = 'Invalid reset link. Request a new one from the app.';
+      btn.disabled = true;
     }
 
-    async function handleReset() {
-      var pw = document.getElementById('password').value;
-      var conf = document.getElementById('confirm').value;
-      var errEl = document.getElementById('error');
+    btn.addEventListener('click', function() {
+      var pw = pwEl.value;
+      var conf = confEl.value;
       errEl.textContent = '';
 
-      if (pw.length < 6) { errEl.textContent = 'Password must be at least 6 characters.'; return; }
-      if (pw !== conf) { errEl.textContent = 'Passwords do not match.'; return; }
-
-      document.getElementById('btn').disabled = true;
-      document.getElementById('btn').textContent = 'Updating...';
-
-      var result = await supabase.auth.updateUser({ password: pw });
-
-      if (result.error) {
-        errEl.textContent = result.error.message;
-        document.getElementById('btn').disabled = false;
-        document.getElementById('btn').textContent = 'Reset Password';
-      } else {
-        document.getElementById('form').style.display = 'none';
-        document.getElementById('done').style.display = 'block';
+      if (pw.length < 6) {
+        errEl.textContent = 'Password must be at least 6 characters.';
+        return;
       }
-    }
+      if (pw !== conf) {
+        errEl.textContent = 'Passwords do not match.';
+        return;
+      }
 
-    init();
+      btn.disabled = true;
+      btn.textContent = 'Updating...';
+
+      client.auth.updateUser({ password: pw }).then(function(result) {
+        if (result.error) {
+          errEl.textContent = result.error.message;
+          btn.disabled = false;
+          btn.textContent = 'Reset Password';
+        } else {
+          formEl.style.display = 'none';
+          doneEl.style.display = 'block';
+        }
+      }).catch(function(e) {
+        errEl.textContent = 'Something went wrong. Try again.';
+        btn.disabled = false;
+        btn.textContent = 'Reset Password';
+      });
+    });
   </script>
 </body>
 </html>
